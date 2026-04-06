@@ -1,107 +1,95 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import express from "express";
+import cors from "cors";
+import mysql from "mysql2";
 
-export default function Profile() {
+const app = express();
 
-    const user = JSON.parse(localStorage.getItem("user"));
-    const navigate = useNavigate();
+app.use(cors());
+app.use(express.json());
 
-    const [data, setData] = useState(user);
-    const [allUsers, setAllUsers] = useState([]);
+const db = mysql.createConnection({
+    host: "localhost",
+    user: "root",
+    password: "Kolp9090@", 
+    database: "authdb"
+});
 
-    useEffect(() => {
-        if (!user) {
-            navigate("/");
+db.connect((err) => {
+    if (err) {
+        console.log("DB Connection Failed:", err);
+    } else {
+        console.log("MySQL Connected");
+    }
+});
+
+app.post("/signup", (req, res) => {
+    const { firstName, lastName, school, gender, age, email, password } = req.body;
+    const sql = "INSERT INTO users (firstName, lastName, school, gender, age, email, password) VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+    db.query(sql, [firstName, lastName, school, gender, age, email, password], (err, result) => {
+        if (err) {
+            return res.json({ message: "User already exists or error" });
         }
+        res.json({ user: req.body });
+    });
+});
 
-        fetch("http://localhost:5000/users")
-            .then(res => res.json())
-            .then(result => setAllUsers(result))
-            .catch(err => console.log(err));
 
-    }, []);
 
-    const handleChange = (e) => {
-        setData({ ...data, [e.target.name]: e.target.value });
-    };
 
-    const handleUpdate = async () => {
-        try {
-            const res = await fetch("http://localhost:5000/update", {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(data)
-            });
 
-            const result = await res.json();
 
-            if (result.message) {
-                alert(result.message);
-                localStorage.setItem("user", JSON.stringify(data));
-            }
 
-        } catch (err) {
-            alert("Update failed");
+
+
+
+app.post("/login", (req, res) => {
+    const { email, password } = req.body;
+
+    const sql = "SELECT * FROM users WHERE email = ? AND password = ?";
+
+    db.query(sql, [email, password], (err, result) => {
+        if (err) return res.json({ message: "Error" });
+
+        if (result.length > 0) {
+            res.json({ user: result[0] });
+        } else {
+            res.json({ message: "Invalid credentials" });
         }
-    };
+    });
+});
 
-    const handleLogout = () => {
-        localStorage.removeItem("user");
-        navigate("/");
-    };
 
-    return (
-        <div style={{ display: "flex", gap: "40px", padding: "20px" }}>
 
-            <div className="form">
-                <h2>Your Profile</h2>
 
-                <input name="firstName" value={data.firstName} onChange={handleChange}/>
-                <input name="lastName" value={data.lastName} onChange={handleChange}/>
-                <input name="school" value={data.school} onChange={handleChange}/>
-                <input name="gender" value={data.gender} onChange={handleChange}/>
-                <input name="age" value={data.age} onChange={handleChange}/>
-                <input name="email" value={data.email} disabled />
 
-                <button onClick={handleUpdate}>Update</button>
 
-                <button 
-                    onClick={handleLogout} 
-                    style={{ marginTop: "10px", backgroundColor: "red", color: "white" }}
-                >
-                    Logout
-                </button>
-            </div>
+app.get("/users", (req, res) => {
+    db.query("SELECT * FROM users", (err, result) => {
+        if (err) return res.json([]);
+        res.json(result);
+    });
+});
 
-            <div style={{
-                width: "350px",
-                height: "500px",
-                overflowY: "auto",
-                padding: "10px",
-                backgroundColor: "#0C67A0",
-                borderRadius: "10px"
-            }}>
-                <h2 style={{ color: "white" }}>All Users</h2>
 
-                {allUsers.map((u, index) => (
-                    <div key={index} style={{
-                        backgroundColor: "white",
-                        padding: "15px",
-                        marginBottom: "15px",
-                        borderRadius: "10px",
-                        boxShadow: "0 2px 6px rgba(0,0,0,0.2)"
-                    }}>
-                        <p><b>Name:</b> {u.firstName} {u.lastName}</p>
-                        <p><b>Email:</b> {u.email}</p>
-                        <p><b>School:</b> {u.school}</p>
-                        <p><b>Gender:</b> {u.gender}</p>
-                        <p><b>Age:</b> {u.age}</p>
-                    </div>
-                ))}
-            </div>
 
-        </div>
-    );
-}
+
+
+app.put("/update", (req, res) => {
+    const { firstName, lastName, school, gender, age, email } = req.body;
+
+    const sql = "UPDATE users SET firstName=?, lastName=?, school=?, gender=?, age=? WHERE email=?";
+
+    db.query(sql, [firstName, lastName, school, gender, age, email], (err, result) => {
+        if (err) return res.json({ message: "Update failed" });
+
+        res.json({ message: "Profile updated successfully" });
+    });
+});
+
+
+
+
+app.listen(5000, () => {
+    console.log("Server running on port 5000");
+});
